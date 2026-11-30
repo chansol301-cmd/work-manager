@@ -2,7 +2,14 @@
 <html lang="ko">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#185FA5">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="근무관리">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png">
 <title>근무 관리</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <style>
@@ -132,11 +139,68 @@ textarea{resize:vertical;min-height:64px}
 .toast{position:fixed;bottom:28px;right:28px;background:#1a1a1a;color:#fff;padding:13px 24px;border-radius:12px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;z-index:400;font-weight:600;box-shadow:0 4px 16px rgba(0,0,0,.25)}
 .toast.show{opacity:1}
 .reset-danger{background:#FCEBEB;border:1.5px solid #F09595;border-radius:10px;padding:1.25rem;margin-bottom:1.125rem;font-size:14px;color:#A32D2D;line-height:1.75}
+/* ── 햄버거 버튼 (모바일 전용) ── */
+.hamb{display:none;align-items:center;justify-content:center;width:40px;height:40px;border:none;background:none;cursor:pointer;padding:0;flex-shrink:0;border-radius:8px}
+.hamb:active{background:#eceae6}
+.hamb svg{width:22px;height:22px}
+.sb-backdrop{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:140;display:none}
+.sb-backdrop.on{display:block}
+/* ── 모바일 반응형 ── */
+@media (max-width:760px){
+  html,body{overscroll-behavior-y:contain}
+  .app{flex-direction:column;min-height:100dvh}
+  .sb{position:fixed;top:0;left:0;bottom:0;width:260px;max-width:85vw;z-index:150;transform:translateX(-100%);transition:transform .25s ease;box-shadow:2px 0 16px rgba(0,0,0,.2);min-width:0}
+  .sb.open{transform:translateX(0)}
+  .hamb{display:inline-flex}
+  .main{min-width:0;width:100%}
+  .topbar{padding:.625rem .875rem;position:sticky;top:0;z-index:100;gap:8px}
+  .tbtitle{font-size:16px}
+  .content{padding:.875rem;padding-bottom:calc(.875rem + env(safe-area-inset-bottom))}
+  .page{gap:.875rem}
+  .stat-row{grid-template-columns:repeat(2,1fr);gap:8px}
+  .sc{padding:.75rem .875rem}
+  .sc > div:first-child{font-size:12px !important}
+  .sc > div:nth-child(2){font-size:24px !important}
+  .card{padding:1rem 1.125rem;border-radius:12px}
+  .ctitle{font-size:15px;margin-bottom:.75rem}
+  .fg.c2,.fg.c3{grid-template-columns:1fr;gap:10px}
+  .fg.c7{grid-template-columns:repeat(2,1fr);gap:10px}
+  .bal3{grid-template-columns:repeat(3,1fr);gap:5px}
+  .balc{padding:.625rem .5rem}
+  .balc > div:nth-child(2) span:first-child{font-size:18px !important}
+  .balc > div:nth-child(2) span:nth-child(2){font-size:9px !important}
+  .btn{padding:11px 16px;font-size:14px}
+  .btn.sm{padding:9px 13px;font-size:13px}
+  input,select,textarea{padding:11px 12px;font-size:16px}
+  .modal{padding:1.5rem 1.25rem;width:92vw;max-width:92vw;border-radius:14px}
+  .modal-title{font-size:17px}
+  .toast{bottom:16px;right:12px;left:12px;padding:12px 18px;text-align:center;font-size:13px}
+  .rbtns{gap:5px}
+  /* 테이블 가로 스크롤 */
+  .card{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .tbl th,.tbl td{padding:8px 10px;font-size:13px}
+  /* 유형 탭 */
+  .type-tabs{flex-wrap:wrap;gap:6px}
+  .ttype{flex:1;min-width:0;padding:9px 10px;text-align:center;font-size:13px}
+  /* 로그인 버튼 작게 */
+  #topbar-btns .btn{padding:7px 11px;font-size:12px;border-radius:8px}
+  /* 신청 폼 */
+  .req-card{padding:1.125rem 1rem}
+  /* 직원 카드 내부 — 아바타 + 이름 + 뱃지 한 줄 유지 */
+  .avt{width:30px;height:30px;font-size:11px}
+  .person-avt{width:42px;height:42px;font-size:16px}
+  /* 시간선택 */
+  .time-sel{flex-wrap:wrap}
+  .time-sel select{min-width:72px;padding:9px 8px}
+  /* 승인/반려 버튼 가로 전체 */
+  .rbtns .btn.ap,.rbtns .btn.rj{flex:1;padding:9px 12px}
+}
 </style>
 </head>
 <body>
+<div class="sb-backdrop" id="sb-backdrop" onclick="toggleSb(false)"></div>
 <div class="app">
-  <div class="sb">
+  <div class="sb" id="sb">
     <div class="logo">
       <div class="logo-name" id="logo-name">근무 관리</div>
       <div class="logo-sub" id="logo-sub"></div>
@@ -146,6 +210,9 @@ textarea{resize:vertical;min-height:64px}
   </div>
   <div class="main">
     <div class="topbar">
+      <button class="hamb" id="hamb-btn" aria-label="메뉴" onclick="toggleSb()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#1a1a1a" stroke-width="2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+      </button>
       <div class="tbtitle" id="tbtitle">대시보드</div>
       <div class="rbtns" id="topbar-btns" style="gap:10px"></div>
     </div>
@@ -790,6 +857,11 @@ function updateLogo(){
   document.getElementById('logo-sub').textContent=CFG.country||'';
 }
 
+function toggleSb(force){
+  const sb=document.getElementById('sb'),bd=document.getElementById('sb-backdrop');
+  const open=(force===undefined)?!sb.classList.contains('open'):!!force;
+  sb.classList.toggle('open',open);bd.classList.toggle('on',open);
+}
 function goPage(id){
   document.querySelectorAll('.page').forEach(p=>p.classList.remove('on'));
   document.querySelectorAll('.ni').forEach(n=>n.classList.remove('on'));
@@ -805,6 +877,7 @@ function goPage(id){
   else if(id==='approve')renderApprovePage();
   else if(id==='mgmt')renderMgmt();
   else if(id.startsWith('emp-'))renderEmpPage(id);
+  toggleSb(false);
 }
 
 /* ── EMP PAGE ── */
@@ -1801,6 +1874,10 @@ async function init(){
   startRealtime();
 }
 init();
+/* PWA Service Worker 등록 */
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+}
 </script>
 </body>
 </html>
