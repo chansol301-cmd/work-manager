@@ -128,6 +128,21 @@ export default async function handler(req, res) {
       return res.status(200).json({ ok: true });
     }
 
+    // ── change-admin-pw (admin token + 현재 비번 재확인) ──
+    if (action === 'change-admin-pw') {
+      await sleep(LOGIN_DELAY_MS); // timing attack 보호
+      const session = await verifyToken(req.headers.authorization, 'admin');
+      if (!session) return res.status(401).json({ ok: false, reason: 'no-token' });
+      const { currentPassword } = req.body || {};
+      if (!currentPassword || !newPassword) return res.status(400).json({ ok: false, reason: 'missing' });
+      if (newPassword.length < 4) return res.status(400).json({ ok: false, reason: 'too-short' });
+      if (newPassword === currentPassword) return res.status(400).json({ ok: false, reason: 'same-as-current' });
+      const s = await loadSecrets();
+      if (s.admin_pw !== currentPassword) return res.status(200).json({ ok: false, reason: 'bad-current' });
+      await saveSecrets({ admin_pw: newPassword });
+      return res.status(200).json({ ok: true });
+    }
+
     return res.status(400).json({ ok: false, reason: 'unknown-action' });
   } catch (err) {
     console.error(err);

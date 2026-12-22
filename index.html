@@ -297,6 +297,11 @@ textarea{resize:vertical;min-height:64px}
         </div>
         <div id="adm-extra" style="display:none">
           <div class="card">
+            <div class="ctitle">관리자 비밀번호 변경</div>
+            <div style="font-size:12px;color:#666;margin-bottom:.75rem;line-height:1.7">본인의 관리자 비밀번호를 변경합니다. 변경 후에도 현재 세션은 유지됩니다.</div>
+            <button class="btn sm pr" onclick="openChangeAdmPw()">변경</button>
+          </div>
+          <div class="card" style="margin-top:1rem">
             <div class="ctitle">승인자 비밀번호 초기화</div>
             <div style="font-size:12px;color:#666;margin-bottom:.75rem;line-height:1.7">승인자 비밀번호를 <strong>0000</strong>으로 초기화합니다.</div>
             <button class="btn sm wn" onclick="openM('reset-confirm')">초기화</button>
@@ -411,6 +416,31 @@ textarea{resize:vertical;min-height:64px}
     <div class="rbtns">
       <button class="btn rj" style="flex:1" onclick="doResetApr()">초기화</button>
       <button class="btn" style="flex:1" onclick="closeM('reset-confirm')">취소</button>
+    </div>
+  </div>
+</div>
+
+<!-- 관리자 비번 변경 -->
+<div class="overlay" id="m-change-adm-pw">
+  <div class="modal">
+    <div class="modal-title">관리자 비밀번호 변경</div>
+    <div class="modal-sub">본인 확인을 위해 현재 비밀번호를 입력하고, 새 비밀번호를 설정하세요.</div>
+    <div style="margin-bottom:.75rem">
+      <label class="fl">현재 비밀번호</label>
+      <div class="pwr"><input type="password" id="cap-cur" autocomplete="current-password"><button class="pweye" onclick="eyeTgl('cap-cur',this)">표시</button></div>
+    </div>
+    <div style="margin-bottom:.75rem">
+      <label class="fl">새 비밀번호 (최소 4자)</label>
+      <div class="pwr"><input type="password" id="cap-new1" autocomplete="new-password" oninput="chkCAP()"><button class="pweye" onclick="eyeTgl('cap-new1',this)">표시</button></div>
+    </div>
+    <div style="margin-bottom:.5rem">
+      <label class="fl">새 비밀번호 확인</label>
+      <div class="pwr"><input type="password" id="cap-new2" autocomplete="new-password" oninput="chkCAP()" onkeydown="if(event.key==='Enter'&&!document.getElementById('cap-btn').disabled)doChangeAdmPw()"><button class="pweye" onclick="eyeTgl('cap-new2',this)">표시</button></div>
+    </div>
+    <div class="pw-hint" id="cap-hint"></div>
+    <div class="rbtns" style="margin-top:1rem">
+      <button class="btn pr" style="flex:1;padding:10px;font-size:14px;font-weight:600" id="cap-btn" onclick="doChangeAdmPw()" disabled>변경</button>
+      <button class="btn" style="flex:1" onclick="closeM('change-adm-pw')">취소</button>
     </div>
   </div>
 </div>
@@ -812,6 +842,39 @@ async function doResetApr(){
   if(!j.ok){showToast('초기화 실패');return;}
   CFG.approver_pw_set=false;
   closeM('reset-confirm');showToast('승인자 비밀번호 0000으로 초기화됨');
+}
+function openChangeAdmPw(){
+  ['cap-cur','cap-new1','cap-new2'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('cap-hint').textContent='';
+  document.getElementById('cap-hint').style.color='#A32D2D';
+  document.getElementById('cap-btn').disabled=true;
+  openM('change-adm-pw');
+}
+function chkCAP(){
+  const n1=document.getElementById('cap-new1').value;
+  const n2=document.getElementById('cap-new2').value;
+  const h=document.getElementById('cap-hint');
+  const b=document.getElementById('cap-btn');
+  if(n1.length>0 && n1.length<4){h.textContent='새 비밀번호는 4자 이상';h.style.color='#A32D2D';b.disabled=true;return;}
+  if(n2.length>0 && n1!==n2){h.textContent='비밀번호가 일치하지 않습니다';h.style.color='#A32D2D';b.disabled=true;return;}
+  if(n1.length>=4 && n1===n2){h.textContent='일치';h.style.color='#1D9E75';b.disabled=false;return;}
+  h.textContent='';b.disabled=true;
+}
+async function doChangeAdmPw(){
+  const cur=document.getElementById('cap-cur').value;
+  const n1=document.getElementById('cap-new1').value;
+  const n2=document.getElementById('cap-new2').value;
+  if(!cur){showToast('현재 비밀번호를 입력하세요');return;}
+  if(n1.length<4||n1!==n2){showToast('새 비밀번호를 확인하세요');return;}
+  if(n1===cur){showToast('현재 비밀번호와 동일합니다');return;}
+  const btn=document.getElementById('cap-btn');btn.disabled=true;
+  const j=await apiCall('/api/auth',{action:'change-admin-pw',currentPassword:cur,newPassword:n1},'admin');
+  btn.disabled=false;
+  if(!j.ok){
+    const msg={'bad-current':'현재 비밀번호가 올바르지 않습니다','too-short':'새 비밀번호는 4자 이상','same-as-current':'현재 비밀번호와 동일합니다','no-token':'관리자 로그인이 만료됐습니다. 다시 로그인하세요'}[j.reason]||'변경 실패';
+    showToast(msg);return;
+  }
+  closeM('change-adm-pw');showToast('관리자 비밀번호가 변경됐습니다');
 }
 async function doFullReset(){
   const txt=document.getElementById('reset-confirm-text').value.trim();
